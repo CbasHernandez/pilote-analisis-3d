@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pilote individual · Análisis geotécnico y estructural 3D</title>
+  <link rel="stylesheet" href="/estilos.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="encabezado">
+    <h1>Pilote individual de concreto reforzado en suelo estratificado</h1>
+    <p>Capacidad axial por estratos · Respuesta lateral (viga sobre fundación elástica de Winkler)</p>
+  </header>
+
+  <main class="contenedor">
+
+    <!-- Tarjeta 1: parámetros -->
+    <section class="tarjeta">
+      <h2>1. Parámetros de entrada</h2>
+      <form id="formulario" novalidate>
+        <h3>Identificación, geometría y material</h3>
+        <div class="grilla-parametros">
+          <label class="campo">Nombre
+            <input type="text" id="nombre" value="Pilote P-01" maxlength="80" required>
+          </label>
+          <label class="campo">Diámetro D (m)
+            <input type="number" id="D" value="0.60" min="0.2" max="3" step="0.05" required>
+          </label>
+          <label class="campo">Long. enterrada L (m)
+            <input type="number" id="L" value="15" min="1" max="80" step="0.5" required>
+          </label>
+          <label class="campo">Long. libre e (m)
+            <input type="number" id="e" value="0.5" min="0" max="20" step="0.1" required>
+          </label>
+          <label class="campo">f'c (MPa)
+            <select id="fc">
+              <option value="21">21</option>
+              <option value="28" selected>28</option>
+              <option value="35">35</option>
+              <option value="42">42</option>
+            </select>
+          </label>
+        </div>
+
+        <h3>Cargas en cabeza</h3>
+        <div class="grilla-parametros">
+          <label class="campo">Axial P (kN)
+            <input type="number" id="P" value="850" min="1" step="10" required>
+          </label>
+          <label class="campo">Lateral H (kN)
+            <input type="number" id="H" value="65" min="0" step="5" required>
+          </label>
+          <label class="campo">Momento M<sub>0</sub> (kN·m)
+            <input type="number" id="M0" value="20" step="5" required>
+          </label>
+        </div>
+
+        <h3>Perfil de suelo (de arriba hacia abajo desde el terreno)</h3>
+        <div class="tabla-scroll">
+          <table class="tabla-estratos">
+            <thead>
+              <tr>
+                <th>Estrato</th><th>h (m)</th><th>c<sub>u</sub> (kPa)</th><th>φ (°)</th>
+                <th>γ (kN/m³)</th><th>k<sub>h</sub> (kN/m³)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td><input type="number" id="h1" value="5" min="0.1" step="0.5"></td>
+                <td><input type="number" id="cu1" value="25" min="0" step="1"></td>
+                <td><input type="number" id="phi1" value="0" min="0" max="45" step="1"></td>
+                <td><input type="number" id="gamma1" value="17" min="1" max="30" step="0.5"></td>
+                <td><input type="number" id="kh1" value="4000" min="1" step="500"></td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td><input type="number" id="h2" value="6" min="0.1" step="0.5"></td>
+                <td><input type="number" id="cu2" value="0" min="0" step="1"></td>
+                <td><input type="number" id="phi2" value="30" min="0" max="45" step="1"></td>
+                <td><input type="number" id="gamma2" value="18" min="1" max="30" step="0.5"></td>
+                <td><input type="number" id="kh2" value="9000" min="1" step="500"></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><input type="number" id="h3" value="4" min="0.1" step="0.5"></td>
+                <td><input type="number" id="cu3" value="0" min="0" step="1"></td>
+                <td><input type="number" id="phi3" value="36" min="0" max="45" step="1"></td>
+                <td><input type="number" id="gamma3" value="19.5" min="1" max="30" step="0.5"></td>
+                <td><input type="number" id="kh3" value="20000" min="1" step="500"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="nota">Si la suma de espesores no coincide con L, el último estrato se extiende o se trunca hasta completar L.</p>
+
+        <div class="fila-escala">
+          <label for="escala">Escala visual de deformación:
+            <strong id="escala-valor">50x</strong>
+          </label>
+          <input type="range" id="escala" min="1" max="200" step="1" value="50">
+        </div>
+
+        <button type="submit" class="btn-primario">Calcular y guardar</button>
+        <div id="mensaje" class="mensaje" role="status"></div>
+      </form>
+    </section>
+
+    <!-- Tarjeta 2: resultados y 3D -->
+    <section class="tarjeta" id="tarjeta-resultados">
+      <h2>2. Resultados y modelo 3D</h2>
+      <div class="resumen">
+        <div class="badge"><span class="badge-t">Q<sub>s</sub> (fuste)</span><span class="badge-v" id="r-qs">—</span><span class="badge-u">kN</span></div>
+        <div class="badge"><span class="badge-t">Q<sub>p</sub> (punta)</span><span class="badge-v" id="r-qp">—</span><span class="badge-u">kN</span></div>
+        <div class="badge"><span class="badge-t">Q<sub>u</sub></span><span class="badge-v" id="r-qu">—</span><span class="badge-u">kN</span></div>
+        <div class="badge"><span class="badge-t">Q<sub>adm</sub></span><span class="badge-v" id="r-qadm">—</span><span class="badge-u">kN</span></div>
+        <div class="badge" id="badge-fs"><span class="badge-t">FS = Q<sub>u</sub>/P</span><span class="badge-v" id="r-fs">—</span><span class="badge-u">axial</span></div>
+        <div class="badge"><span class="badge-t">y<sub>max</sub></span><span class="badge-v" id="r-ymax">—</span><span class="badge-u">mm</span></div>
+        <div class="badge"><span class="badge-t">M<sub>max</sub></span><span class="badge-v" id="r-mmax">—</span><span class="badge-u">kN·m</span></div>
+      </div>
+
+      <div id="lienzo" class="lienzo-3d">
+        <div id="info" class="info-flotante">Calcule un pilote y pase el cursor sobre él.</div>
+      </div>
+      <div class="leyenda">
+        <span>|M(z)| mínimo</span><span class="barra-color"></span><span>|M(z)| máximo</span>
+        <span class="leyenda-nota">Malla en alambre = pilote sin deformar · Flecha roja = P · Flecha azul = H · Arrastre para rotar, rueda para acercar.</span>
+      </div>
+    </section>
+
+    <!-- Tarjeta 3: historial -->
+    <section class="tarjeta">
+      <h2>3. Historial (SQLite)</h2>
+      <div class="barra-filtros">
+        <label class="campo">Buscar por nombre
+          <input type="search" id="filtro-nombre" placeholder="Ej. P-01">
+        </label>
+        <label class="campo">FS mínimo
+          <input type="number" id="filtro-fs" min="0" step="0.1" placeholder="Ej. 2.5">
+        </label>
+      </div>
+      <div class="tabla-scroll">
+        <table class="tabla-historial">
+          <thead>
+            <tr>
+              <th>#</th><th>Nombre</th><th>Fecha</th><th>D (m)</th><th>L (m)</th>
+              <th>P (kN)</th><th>H (kN)</th><th>FS</th><th>y<sub>max</sub> (mm)</th>
+              <th>M<sub>max</sub> (kN·m)</th><th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-historial"></tbody>
+        </table>
+      </div>
+      <p id="historial-vacio" class="nota">Sin registros que mostrar.</p>
+    </section>
+  </main>
+</body>
+</html>
